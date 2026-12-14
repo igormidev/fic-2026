@@ -27,6 +27,7 @@ function pack(name, bytes) {
   files.set(name, packed);
 }
 assert.equal(people.length, 9);
+assert.equal(new Set(people.map((p) => p.id)).size, people.length);
 const meta = [];
 for (const [index, p] of people.entries()) {
   assert(/^[a-z]+$/.test(p.id));
@@ -34,12 +35,13 @@ for (const [index, p] of people.entries()) {
   const months = p.months.map((month) => {
     assert(month.length <= 3);
     return month.map(({ pt, ja }) => {
-      assert(pt && ja && pt.length <= 40 && ja.length <= 22);
+      assert(pt && ja && pt.length <= 55 && ja.length <= 26);
       assert(!/https?:|slack|@[a-z0-9_]+\.|\n|sk_\w+/i.test(pt + ja));
       return { pt, ja };
     });
   });
-  const person = { name: p.name, months };
+  assert(p.role.pt && p.role.ja);
+  const person = { id: p.id, name: p.name, role: { pt: p.role.pt, ja: p.role.ja }, months };
   for (const layer of ['a', 'b', 's'])
     pack(index + layer, await readFile(join(source, 'faces', p.id + layer + '.webp')));
   for (const lang of ['pt', 'ja']) {
@@ -47,20 +49,12 @@ for (const [index, p] of people.entries()) {
     const mp3 = await readFile(base + '.mp3');
     const motion = await readFile(base + '.motion');
     const duration = motion.length / 400;
-    assert(duration > 55 && duration < 110 && motion.length % 4 === 0);
-    const samples = execFileSync('ffmpeg', [
-      '-v',
-      'error',
-      '-i',
-      base + '.mp3',
-      '-ac',
-      '1',
-      '-ar',
-      '2000',
-      '-f',
-      's16le',
-      '-',
-    ]);
+    assert(duration >= 180 && duration <= 240 && motion.length % 4 === 0);
+    const samples = execFileSync(
+      'ffmpeg',
+      ['-v', 'error', '-i', base + '.mp3', '-ac', '1', '-ar', '2000', '-f', 's16le', '-'],
+      { maxBuffer: 4 * 1024 * 1024 },
+    );
     assert(Math.abs(samples.length / 4000 - duration) < 0.1);
     const wave = Array.from({ length: 90 }, (_, i) => {
       let sum = 0;

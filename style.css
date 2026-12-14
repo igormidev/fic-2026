@@ -336,10 +336,10 @@ section {
   margin: auto;
   display: grid;
   align-items: center;
-  height: max(640px, var(--board));
+  min-height: max(640px, var(--board));
   grid-template-columns: 32% 1fr;
   gap: 3.4vw;
-  padding: clamp(24px, 4vh, 62px) 3.8vw clamp(23px, 3.6vh, 58px) 2.8vw;
+  padding: clamp(22px, 3.3vh, 58px) 3.7vw clamp(21px, 3.1vh, 54px) 2.8vw;
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
@@ -496,12 +496,59 @@ h2:before {
 .xlong h2 {
   font-size: clamp(27px, min(3.25vw, 5.5vh), 66px);
 }
+.role {
+  z-index: 4;
+  position: relative;
+  grid-area: 2/2/3/3;
+  rotate: 1.4deg;
+  margin-top: 0.14em;
+  text-align: center;
+  font:
+    700 clamp(20px, min(1.92vw, 3.3vh), 38px)/1.1 Kalam,
+    sans-serif;
+  padding: 0.19em 0.68em 0.26em;
+  max-width: 106%;
+  text-wrap: balance;
+  isolation: isolate;
+  filter: drop-shadow(1px 3px 1px #44320d25);
+}
+.role:before {
+  content: '';
+  background: var(--grain), #ffdb51;
+  position: absolute;
+  inset: 0 0 0.12em;
+  z-index: -1;
+  clip-path: polygon(
+    0 2%,
+    35% 0,
+    68% 3%,
+    100% 1%,
+    99% 27%,
+    100% 40%,
+    98.5% 78%,
+    99% 98%,
+    65% 96%,
+    33% 100%,
+    0 97%,
+    1% 78%,
+    0 44%,
+    1.4% 20%
+  );
+}
+:lang(ja) .role {
+  font:
+    800 clamp(17px, min(1.55vw, 2.75vh), 32px)/1.28 'Hiragino Sans',
+    'Yu Gothic',
+    sans-serif;
+  padding-block: 0.17em 0.33em;
+}
 .player {
+  position: relative;
   display: flex;
   align-items: center;
   width: 85%;
   gap: 6%;
-  margin-top: clamp(26px, 4.8vh, 58px);
+  margin-top: clamp(21px, 3.4vh, 54px);
 }
 .toggle {
   position: relative;
@@ -561,10 +608,47 @@ h2:before {
   gap: 15px;
   justify-content: center;
   align-items: center;
-  margin-top: clamp(22px, 4vh, 62px);
+  margin-top: clamp(12px, 2.5vh, 48px);
   font:
     700 clamp(16px, 1.4vw, 25px)/1 Kalam,
     sans-serif;
+}
+.share {
+  position: relative;
+  width: 37px;
+  height: 38px;
+  rotate: -6deg;
+}
+.share svg {
+  width: 24px;
+}
+.share output,
+.hint {
+  position: absolute;
+  color: var(--paper);
+  background: var(--black);
+  font:
+    700 13px/1.1 DM,
+    sans-serif;
+  padding: 6px 10px;
+  white-space: nowrap;
+  border-radius: 4px;
+  z-index: 5;
+  bottom: 100%;
+}
+.player:has(.hint:not([hidden])) canvas {
+  opacity: 0.23;
+}
+.share output:empty {
+  display: none;
+}
+.hint {
+  left: 62%;
+  bottom: 56%;
+  translate: -50% 50%;
+  outline: 3px solid var(--paper);
+  rotate: -3deg;
+  cursor: pointer;
 }
 .count span {
   transform: rotate(-4deg);
@@ -584,10 +668,9 @@ section:last-child .next {
 .board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(4, 1fr);
-  gap: clamp(14px, 2.45vh, 36px) clamp(11px, 1.5vw, 32px);
+  grid-template-rows: repeat(4, auto);
+  gap: clamp(13px, 2.15vh, 36px) clamp(11px, 1.5vw, 32px);
   list-style: none;
-  height: 100%;
   min-width: 0;
   align-self: stretch;
 }
@@ -598,7 +681,7 @@ section:last-child .next {
   justify-content: center;
   isolation: isolate;
   rotate: var(--r);
-  padding: clamp(10px, 1.5vh, 24px) 6.5% 1.4vh;
+  padding: clamp(9px, 1.15vh, 18px) 5.1% 1vh;
   background:
     var(--grain), linear-gradient(168deg, #ffffff00 16%, #fff3 73%, #00000005 95%, #fff4), var(--c);
   box-shadow:
@@ -699,17 +782,18 @@ section:last-child .next {
 .month ul {
   list-style: none;
   display: grid;
-  gap: clamp(3px, 0.63vh, 9px);
-  font-size: clamp(13px, min(1.07vw, 1.93vh), 21px);
+  gap: clamp(3px, 0.48vh, 7px);
+  font-size: clamp(12.5px, min(1.04vw, 1.85vh), 21px);
   font-weight: 580;
-  line-height: 1.29;
+  line-height: 1.23;
   letter-spacing: -0.022em;
 }
 .month li {
   display: flex;
   align-items: baseline;
   gap: 0.52em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .month li:before {
   content: '';
@@ -744,7 +828,7 @@ section:last-child .next {
     --tab: 68px;
   }
   section {
-    height: max(575px, var(--board));
+    min-height: max(575px, var(--board));
     padding-block: 22px;
   }
   .portrait {
@@ -862,7 +946,7 @@ section:last-child .next {
     display: grid;
     height: auto;
     grid-template-columns: 40% 60%;
-    grid-template-rows: 1fr auto 1fr;
+    grid-template-rows: 1fr auto auto 1fr;
     align-items: center;
     width: min(660px, 100%);
     justify-self: center;
@@ -871,7 +955,7 @@ section:last-child .next {
   .portrait {
     width: 100%;
     max-width: none;
-    grid-area: 1/1/4/2;
+    grid-area: 1/1/5/2;
   }
   h2,
   .long h2,
@@ -889,12 +973,12 @@ section:last-child .next {
     font-size: clamp(22px, 4.6vw, 36px);
   }
   .player {
-    grid-area: 2/2/3/3;
+    grid-area: 3/2/4/3;
     margin: 22px 0 10px;
     width: 85%;
   }
   .count {
-    grid-area: 3/2/4/3;
+    grid-area: 4/2/5/3;
     margin: 0;
     align-self: start;
   }
@@ -1087,15 +1171,15 @@ section:last-child .next {
 /* Keep each highlight on a single line at phone reading sizes. */
 @media (max-width: 620px) {
   .board {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    grid-auto-rows: auto;
+    display: flex;
+    flex-direction: column;
     gap: 21px;
     width: min(96%, 420px);
     justify-self: center;
   }
   .month {
     min-height: 128px;
+    flex-shrink: 0;
     justify-content: center;
     padding: 18px 7% 16px;
   }
@@ -1104,7 +1188,7 @@ section:last-child .next {
     gap: 5px;
   }
   .month li {
-    white-space: nowrap;
+    white-space: normal;
     line-height: 1.3;
   }
   .month h3 {
@@ -1123,7 +1207,7 @@ section:last-child .next {
     grid-template-rows: repeat(6, minmax(145px, auto));
   }
   .month li {
-    white-space: nowrap;
+    white-space: normal;
   }
 }
 @media (min-width: 901px) and (max-width: 1060px) {
@@ -1142,7 +1226,7 @@ section:last-child .next {
     font-size: 20px;
   }
   .month ul {
-    font-size: min(1.17vw, 13.8px);
+    font-size: clamp(12px, 1.17vw, 13.8px);
   }
   .board {
     gap: 13px 1.45vw;
@@ -1181,5 +1265,98 @@ section:last-child .next {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (min-width: 901px) {
+  .portrait {
+    max-width: min(49vh, 580px);
+    flex-shrink: 0;
+  }
+  .speaker {
+    height: auto;
+  }
+}
+@media (min-width: 901px) and (max-height: 745px) {
+  .portrait {
+    max-width: 45vh;
+  }
+  .player {
+    margin-top: 19px;
+  }
+  .count {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .role {
+    font-size: clamp(19px, 3.7vw, 25px);
+  }
+  :lang(ja) .role {
+    font-size: clamp(15px, 3.1vw, 21px);
+  }
+  .hint {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 500px) {
+  .role {
+    font-size: clamp(19px, 5.6vw, 25px);
+  }
+  :lang(ja) .role {
+    font-size: clamp(16px, 4.9vw, 22px);
+  }
+  .share {
+    order: 3;
+    margin-top: 8px;
+  }
+  .share output {
+    right: 0;
+  }
+}
+
+/* Prefer natural line breaks. Tighten only boards that need more room. */
+@media (min-width: 901px) {
+  section.tight .month {
+    padding-block: max(7px, 0.95vh) max(6px, 0.8vh);
+  }
+  section.tight .month ul {
+    gap: max(2px, 0.32vh);
+    line-height: 1.18;
+  }
+  section.tight .month h3 {
+    margin-bottom: max(4px, 0.62vh);
+    font-size: clamp(20px, min(1.94vw, 3.14vh), 44px);
+  }
+  section.tight .board {
+    row-gap: max(13px, 1.93vh);
+  }
+  section.dense .month ul {
+    font-size: clamp(12px, min(0.99vw, 1.72vh), 21px);
+  }
+  section.dense {
+    padding-block: max(19px, 2.68vh);
+  }
+  section.dense .month h3 {
+    font-size: clamp(19px, min(1.9vw, 3.02vh), 40px);
+  }
+}
+
+@media (min-width: 901px) and (max-height: 650px) {
+  section {
+    min-height: max(540px, var(--board));
+  }
+  section.dense .month {
+    padding-block: 5px;
+  }
+  section.dense .month ul {
+    line-height: 1.14;
+  }
+  section.dense .month h3 {
+    font-size: 18px;
+  }
+  section.dense .tape {
+    height: 13px;
   }
 }

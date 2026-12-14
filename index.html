@@ -13,8 +13,8 @@
     <title>FIC • 2026</title>
     <link rel="icon" href="./art/fic.png" />
     <link rel="preload" href="./fonts/anton.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./style.css" />
-    <script type="module" src="./app.js"></script>
+    <link rel="stylesheet" href="./style.css?v=2" />
+    <script type="module" src="./app.js?v=2"></script>
   </head>
   <body class="locked">
     <svg width="0" height="0" class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,7 +30,12 @@
       </symbol>
       <symbol id="silent" viewBox="0 0 24 24">
         <path d="M3 9h4l5.3-4.8v15.6L7 15H3z" fill="currentColor" />
-        <path d="M16 9l6 6m-6 0 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <path
+          d="M16 9l6 6m-6 0 6-6"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
       </symbol>
       <symbol id="play" viewBox="0 0 24 24">
         <path d="M6.5 4.6q0-2.3 2-1l12 7.2q2 1.2 0 2.4l-12 7.2q-2 1.3-2-1z" />
@@ -167,7 +172,14 @@
                 class="tactics"
                 d="M335 340q63-1 68-65m-17 14 18-20 10 22m-55 52 19 16m0-19-20 20M417 314a9 9 0 1 0 1 0"
               />
-              <use href="#star" x="32" y="85" width="50" height="50" transform="rotate(-18 57 110)" />
+              <use
+                href="#star"
+                x="32"
+                y="85"
+                width="50"
+                height="50"
+                transform="rotate(-18 57 110)"
+              />
               <use href="#spark" x="343" y="29" width="66" height="62" />
             </svg>
             <div class="head">
@@ -179,7 +191,9 @@
             <svg class="ball"><use href="#ball" /></svg>
           </div>
           <h2><span></span></h2>
+          <p class="role"></p>
           <div class="player">
+            <span class="hint" role="status" hidden></span>
             <button class="toggle" type="button">
               <svg aria-hidden="true"><use href="#play" /></svg>
             </button>
@@ -192,6 +206,19 @@
             </div>
           </div>
           <div class="count">
+            <button type="button" class="share">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2.25"
+                stroke-linecap="round"
+                fill="none"
+              >
+                <path d="m9 15 6-6M6 11l-2 2a5 5 0 0 0 7 7l3-3M18 13l2-2a5 5 0 0 0-7-7l-3 3" />
+              </svg>
+              <output></output>
+            </button>
             <span></span
             ><button type="button" class="next">
               <svg aria-hidden="true"><use href="#arrow" /></svg>
