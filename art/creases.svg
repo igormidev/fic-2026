@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="540">
+<filter id="b" x="0%" y="0%" width="100%" height="100%">
+<feTurbulence baseFrequency=".01 .012" seed="17" type="turbulence" numOctaves="4" stitchTiles="stitch"/>
+<feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 .45 .4 0 0"/>
+<feDiffuseLighting surfaceScale="3.2" diffuseConstant="1.45" lighting-color="#fff">
+<feDistantLight azimuth="210" elevation="42"/>
+</feDiffuseLighting>
+</filter>
+<rect width="100%" height="100%" filter="url(#b)"/>
+</svg>
