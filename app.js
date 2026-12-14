@@ -1,5 +1,5 @@
 import { pose } from './motion.js';
-import { profileIndex, readLink, shareLink } from './links.js';
+import { profileIndex, readLink, shareLink } from './links.js?v=3';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -12,7 +12,7 @@ const words = {
     mute: 'Silenciar',
     unmute: 'Ativar som',
     play: 'Ouvir',
-    tap: 'Toque para ouvir',
+    tap: 'Toque na tela para ouvir',
     share: 'Copiar link de acesso direto para esta pessoa',
     copied: 'Link copiado!',
     retrying: 'Tentando de novo…',
@@ -37,7 +37,7 @@ const words = {
     mute: '消音する',
     unmute: '音を出す',
     play: '再生',
-    tap: 'タップして再生',
+    tap: '画面をタップして再生',
     share: 'この人のページを直接開けるリンクをコピー',
     copied: 'コピーしました！',
     retrying: '再試行中…',
@@ -87,7 +87,7 @@ function language() {
   );
 }
 let lang = language(),
-  muted = storage.read('muted') === '1',
+  muted = false,
   key,
   people = [],
   active = -1,
@@ -138,7 +138,7 @@ const colors = [
 
 async function fetchFile(name, attempt = 0) {
   try {
-    const res = await fetch('./data/' + name + '.bin?v=2', {
+    const res = await fetch('./data/' + name + '.bin?v=3', {
       signal: AbortSignal.timeout?.(30000),
     });
     if (!res.ok) throw new Error('asset');
@@ -167,7 +167,13 @@ async function enter(password, gesture) {
   $('#error').textContent = '';
   if (gesture) prime();
   try {
-    const sealed = await fetchFile('book');
+    // The login key still lives entirely in this tab. Fetch the encrypted first track
+    // beside the book, before key derivation, when the invitation identifies its index.
+    const book = fetchFile('book');
+    const ordinal = requested || '1';
+    const initial = /^[1-9]$/.test(ordinal) ? Number(ordinal) - 1 + lang : null;
+    const preload = initial ? fetchFile(initial).catch(() => null) : null;
+    const sealed = await book;
     const raw = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, [
       'deriveKey',
     ]);
@@ -181,16 +187,12 @@ async function enter(password, gesture) {
     people = JSON.parse(new TextDecoder().decode(await decode('book', sealed.subarray(16))));
     $('#code').value = '';
     const index = profileIndex(people, requested);
-    speech(index, lang).catch(() => {});
+    speech(index, lang, initial === index + lang ? preload : null).catch(() => {});
     // Give the selected portrait priority. One slow thumbnail must not hold up the narration.
     people.forEach((p, i) => {
       view[i] = build(p, i, password);
     });
-    const first = portrait(index);
-    view.forEach((_, i) => {
-      if (i !== index) portrait(i);
-    });
-    await first;
+    portrait(index);
     $('main').replaceChildren(...view.map((v) => v.section));
     $('nav').replaceChildren(...view.map((v) => v.nav));
     $('#entry').hidden = true;
@@ -198,6 +200,9 @@ async function enter(password, gesture) {
     document.body.classList.remove('locked');
     translate();
     jump(index);
+    view.forEach((_, i) => {
+      if (i !== index) portrait(i);
+    });
     document.fonts.ready.then(fit);
   } catch (e) {
     $('#error').textContent = words[lang][e.name === 'OperationError' ? 'error' : 'retry'];
@@ -254,7 +259,7 @@ function build(p, i, password) {
   const share = $('.share', section);
   let notice;
   share.onclick = async () => {
-    const url = shareLink(location.href, password, p.id);
+    const url = shareLink(location.href, password, i + 1);
     try {
       await navigator.clipboard.writeText(url);
       const status = $('output', share);
@@ -330,6 +335,7 @@ function translate() {
     label($('.share', section), 'share');
     $('.share', section).title = w.share;
     $('.role', section).textContent = people[i].role[lang];
+    $('.role-note', section).textContent = people[i].roleNote?.[lang] || '';
     seek.max = people[i][lang].duration;
     seek.value = 0;
     const board = $('.board', section);
@@ -380,7 +386,6 @@ function showMute() {
 $('#mute').onclick = () => {
   muted = !muted;
   snd.muted = muted;
-  storage.save('muted', muted ? '1' : '0');
   showMute();
   if (!playing && loaded && desired) start(serial);
 };
@@ -496,7 +501,7 @@ async function start(token) {
   clearTimeout(retryTimer);
   try {
     await snd.play();
-    if (token === serial && desired && !snd.paused) {
+    if (token === serial && desired && !snd.paused && !playing) {
       blocked = false;
       attempts = 0;
       hint();
@@ -513,22 +518,31 @@ async function start(token) {
 }
 function activate(e) {
   if (!e.isTrusted || playing || e.target.closest?.('button:not(.share), input, form')) return;
+  if (e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey || e.repeat)) return;
   if (active < 0 || (desired && !loaded)) prime();
   if (desired) resume(serial);
 }
-for (const type of ['pointerdown', 'touchend', 'keydown', 'click']) {
-  document.addEventListener(type, activate, { passive: true });
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) {
+  document.addEventListener(type, activate, { passive: true, capture: true });
 }
 window.addEventListener('online', () => resume(serial));
+window.addEventListener('focus', () => resume(serial));
+window.addEventListener('pageshow', () => resume(serial));
+// A real play request can be interrupted while the tab is opening or the media
+// decoder is cold. Retry on readiness as well as after transient failures.
+snd.addEventListener('canplay', () => {
+  if (loaded && desired && !playing && snd.paused) resume(serial);
+});
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) resume(serial);
 });
-function speech(i, l) {
+function speech(i, l, preload = null) {
   const name = i + l;
   if (!cache.has(name))
     cache.set(
       name,
-      decode(name)
+      Promise.resolve(preload)
+        .then((bytes) => decode(name, bytes))
         .then((data) => {
           const end = Math.round(people[i][l].duration * 400);
           return {
@@ -643,10 +657,14 @@ history.scrollRestoration = 'manual';
 translate();
 let requested;
 function openLink() {
-  const { code: fragment, profile: target } = readLink(location.hash);
+  const { code: fragment, profile: target } = readLink(
+    location.hash,
+    location.search,
+    location.pathname,
+  );
+  requested = target;
   if (!fragment) return;
   history.replaceState(null, '', location.pathname + location.search);
-  requested = target;
   if (active < 0) enter(fragment, false);
   else jump(profileIndex(people, target));
 }

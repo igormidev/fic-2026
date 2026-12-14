@@ -496,10 +496,37 @@ h2:before {
 .xlong h2 {
   font-size: clamp(27px, min(3.25vw, 5.5vh), 66px);
 }
-.role {
-  z-index: 4;
+.assignment {
   position: relative;
+  z-index: 4;
   grid-area: 2/2/3/3;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.role-note {
+  margin-top: 0.15em;
+  font:
+    700 clamp(16px, min(1.5vw, 2.45vh), 26px)/1.22 Kalam,
+    sans-serif;
+  rotate: -1.3deg;
+  text-align: center;
+}
+.role-note:empty {
+  display: none;
+}
+:lang(ja) .role-note {
+  font:
+    700 clamp(14px, min(1.26vw, 2.05vh), 21px)/1.35 'Hiragino Sans',
+    'Yu Gothic',
+    sans-serif;
+}
+.speaker:has(.role-note:not(:empty)) .player {
+  margin-top: clamp(12px, 1.6vh, 25px);
+}
+.role {
+  position: relative;
   rotate: 1.4deg;
   margin-top: 0.14em;
   text-align: center;
@@ -645,6 +672,11 @@ h2:before {
 .hint {
   left: 62%;
   bottom: 56%;
+  text-align: center;
+  white-space: normal;
+  width: max-content;
+  max-width: 72%;
+  text-wrap: balance;
   translate: -50% 50%;
   outline: 3px solid var(--paper);
   rotate: -3deg;

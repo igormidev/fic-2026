@@ -11,10 +11,26 @@
       content="default-src 'self'; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob: data:; connect-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     />
     <title>FIC • 2026</title>
+    <!-- preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FIC" />
+    <meta property="og:title" content="FIC 2026 ⚽ 一年の振り返り · Retrospectiva" />
+    <meta
+      property="og:description"
+      content="9人のメンバーが語る、私たちの一年。 · Nove vozes, uma temporada."
+    />
+    <meta property="og:image" content="https://igormidev.github.io/fic-2026/covers/team.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="FIC 2026 ⚽" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://igormidev.github.io/fic-2026/covers/team.jpg" />
+    <!-- /preview -->
     <link rel="icon" href="./art/fic.png" />
     <link rel="preload" href="./fonts/anton.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=2" />
-    <script type="module" src="./app.js?v=2"></script>
+    <link rel="stylesheet" href="./style.css?v=3" />
+    <script type="module" src="./app.js?v=3"></script>
   </head>
   <body class="locked">
     <svg width="0" height="0" class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -191,7 +207,10 @@
             <svg class="ball"><use href="#ball" /></svg>
           </div>
           <h2><span></span></h2>
-          <p class="role"></p>
+          <div class="assignment">
+            <p class="role"></p>
+            <p class="role-note"></p>
+          </div>
           <div class="player">
             <span class="hint" role="status" hidden></span>
             <button class="toggle" type="button">

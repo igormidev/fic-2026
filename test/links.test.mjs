@@ -13,16 +13,26 @@ test('original team links and unknown profiles use the first member', () => {
   }
 });
 
-test('shared links retain the Pages path and keep credentials out of the request', () => {
-  const url = new URL(shareLink('https://example.org/year/?source=test#old', code, 'second'));
-  assert.equal(url.pathname + url.search, '/year/');
-  const link = readLink(url.hash);
-  assert.deepEqual(link, { code, profile: 'second' });
-  assert.equal(profileIndex(team, link.profile), 1);
-  assert.equal(profileIndex([...team].reverse(), link.profile), 0);
+test('all invitations have separate crawler URLs and keep the code out of the request', () => {
+  for (let n = 1; n <= 9; n++) {
+    const url = new URL(shareLink('https://example.org/year/p8.html?source=test#old', code, n));
+    assert.equal(url.pathname + url.search, '/year/p' + n + '.html?inicio=' + n);
+    const link = readLink(url.hash, url.search, url.pathname);
+    assert.deepEqual(link, { code, profile: String(n) });
+    assert.equal(readLink(url.hash, '', url.pathname).profile, String(n));
+  }
 });
-
-test('bare pages remain locked', () => {
-  assert.equal(readLink('').code, '');
+test('inicio supports one-based numbers and identifiers while old fragments still work', () => {
+  for (const value of ['2', 'second']) {
+    assert.equal(profileIndex(team, readLink('#' + code, '?inicio=' + value).profile), 1);
+  }
+  for (const value of ['-1', '3', '0', 'constructor', '2xx']) {
+    assert.equal(profileIndex(team, value), 0);
+  }
+  assert.equal(readLink('#' + code + '/second', '?inicio=1').profile, 'second');
+  assert.throws(() => shareLink('https://example.com/', code, 0), RangeError);
+});
+test('a preview URL alone never supplies credentials', () => {
+  assert.equal(readLink('', '?inicio=2', '/year/p2.html').code, '');
   assert.equal(readLink('#/second').code, '');
 });

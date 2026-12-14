@@ -42,6 +42,10 @@ for (const [index, p] of people.entries()) {
   });
   assert(p.role.pt && p.role.ja);
   const person = { id: p.id, name: p.name, role: { pt: p.role.pt, ja: p.role.ja }, months };
+  if (p.roleNote) {
+    assert(p.roleNote.pt && p.roleNote.ja);
+    person.roleNote = { pt: p.roleNote.pt, ja: p.roleNote.ja };
+  }
   for (const layer of ['a', 'b', 's'])
     pack(index + layer, await readFile(join(source, 'faces', p.id + layer + '.webp')));
   for (const lang of ['pt', 'ja']) {
