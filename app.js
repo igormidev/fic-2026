@@ -172,10 +172,18 @@ async function openSite() {
   view.forEach((_, i) => {
     if (i !== index) portrait(i);
   });
-  const initialScroll = scrollY;
+  // Font swaps can change both the layout and scrollY without user input.
+  // Keep the selected face in view unless the visitor has taken over.
+  const alignment = new AbortController();
+  for (const input of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+    window.addEventListener(input, () => alignment.abort(), {
+      passive: true,
+      signal: alignment.signal,
+    });
+  }
   document.fonts.ready.then(() => {
-    // WebKit keeps the old pixel offset when late fonts resize earlier sections.
-    const align = active === index && Math.abs(scrollY - initialScroll) < 2;
+    const align = active === index && !alignment.signal.aborted;
+    alignment.abort();
     fit();
     if (align) view[index].section.scrollIntoView({ behavior: 'instant', block: 'start' });
   });
