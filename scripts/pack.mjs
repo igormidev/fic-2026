@@ -1,53 +1,50 @@
-// node scripts/pack.mjs /absolute/path/to/private /absolute/path/to/key
-// The sources and key must stay outside the site repository.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { randomBytes, createCipheriv, pbkdf2Sync, createHash } from 'node:crypto';
-import { resolve, join, relative } from 'node:path';
+// node scripts/pack.mjs /absolute/path/to/private
+// Only publish the final artwork, narration, motion and bilingual display text.
+import { readFile, writeFile, mkdir, realpath } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const [source, keyFile, destination] = process.argv.slice(2).map((x) => resolve(x));
-for (const x of [source, keyFile])
-  assert(x && relative(root, x).startsWith('..'), 'Keep private inputs outside the web root');
-const output = destination || join(root, 'data');
-const password = (await readFile(keyFile, 'utf8')).trim();
-assert(password.length >= 20);
-const salt = randomBytes(16);
-const key = pbkdf2Sync(password, salt, 600000, 32, 'sha256');
+assert.equal(process.argv.length, 3, 'Usage: node scripts/pack.mjs <source-folder>');
+const source = await realpath(process.argv[2]);
+assert(relative(root, source).startsWith('..' + sep), 'Keep private inputs outside the web root');
+const output = join(root, 'data');
 const people = JSON.parse(await readFile(join(source, 'people.json'), 'utf8'));
 const files = new Map();
-function pack(name, bytes) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from(name));
-  const body = Buffer.concat([cipher.update(bytes), cipher.final()]);
-  const packed = Buffer.concat([iv, body, cipher.getAuthTag()]);
-  files.set(name, packed);
+
+function displayText(value) {
+  assert(typeof value === 'string' && value.trim());
+  assert(!/https?:|slack|@[a-z0-9_]+\.|[\r\n]|sk_\w+/i.test(value));
+  return value;
 }
+
+function bilingual({ pt, ja }) {
+  return { pt: displayText(pt), ja: displayText(ja) };
+}
+
 assert.equal(people.length, 9);
 assert.equal(new Set(people.map((p) => p.id)).size, people.length);
 const meta = [];
 for (const [index, p] of people.entries()) {
-  assert(/^[a-z]+$/.test(p.id));
-  assert(p.name && p.months.length === 12);
+  assert(typeof p.id === 'string' && /^[a-z]+$/.test(p.id));
+  assert.equal(p.months.length, 12);
+  // Build from an allowlist. Source notes also contain private research references.
   const months = p.months.map((month) => {
     assert(month.length <= 3);
-    return month.map(({ pt, ja }) => {
-      assert(pt && ja && pt.length <= 55 && ja.length <= 26);
-      assert(!/https?:|slack|@[a-z0-9_]+\.|\n|sk_\w+/i.test(pt + ja));
-      return { pt, ja };
+    return month.map((note) => {
+      const text = bilingual(note);
+      assert(text.pt.length <= 55 && text.ja.length <= 26);
+      return text;
     });
   });
-  assert(p.role.pt && p.role.ja);
-  const person = { id: p.id, name: p.name, role: { pt: p.role.pt, ja: p.role.ja }, months };
-  if (p.roleNote) {
-    assert(p.roleNote.pt && p.roleNote.ja);
-    person.roleNote = { pt: p.roleNote.pt, ja: p.roleNote.ja };
+  const person = { id: p.id, name: displayText(p.name), role: bilingual(p.role), months };
+  if (p.roleNote) person.roleNote = bilingual(p.roleNote);
+  for (const layer of ['a', 'b', 's']) {
+    const image = await readFile(join(source, 'faces', p.id + layer + '.webp'));
+    files.set(index + layer + '.webp', image);
   }
-  for (const layer of ['a', 'b', 's'])
-    pack(index + layer, await readFile(join(source, 'faces', p.id + layer + '.webp')));
   for (const lang of ['pt', 'ja']) {
     const base = join(source, 'audio', p.id + '-' + lang);
     const mp3 = await readFile(base + '.mp3');
@@ -67,19 +64,13 @@ for (const [index, p] of people.entries()) {
       return Math.round(Math.min(100, Math.sqrt(sum / count) * 1.82));
     });
     person[lang] = { duration, wave };
-    pack(index + lang, Buffer.concat([motion, mp3]));
+    // The browser can stream the original MP3 without waiting for animation data.
+    files.set(index + lang + '.mp3', mp3);
+    files.set(index + lang + '.motion', motion);
   }
   meta.push(person);
 }
-pack('book', Buffer.from(JSON.stringify(meta)));
-files.set('book', Buffer.concat([salt, files.get('book')]));
+files.set('people.json', JSON.stringify(meta) + '\n');
 await mkdir(output, { recursive: true });
-for (const [name, data] of files) await writeFile(join(output, name + '.bin'), data);
-console.log(
-  'Sealed',
-  files.size,
-  'files for',
-  people.length,
-  'people.',
-  createHash('sha256').update(files.get('book')).digest('hex').slice(0, 10),
-);
+for (const [name, data] of files) await writeFile(join(output, name), data);
+console.log('Packed', files.size, 'public files for', people.length, 'people.');

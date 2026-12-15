@@ -1,5 +1,4 @@
-// Publish only the approved cover art and generic copy. Crawlers need static HTML
-// at a distinct path per card because they don't see the invitation fragment.
+// A distinct static HTML path per portrait gives link previews the correct cover.
 import { readFile, writeFile, access } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 

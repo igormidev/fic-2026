@@ -1,19 +1,17 @@
 import { pose } from './motion.js';
-import { profileIndex, readLink, shareLink } from './links.js?v=3';
+import { profileIndex, readLink, shareLink } from './links.js?v=4';
+import { Playback } from './playback.js?v=4';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 const words = {
   pt: {
     year: 'Retrospectiva',
-    code: 'Código da equipe',
-    enter: 'Entrar',
     loading: 'Abrindo…',
     mute: 'Silenciar',
     unmute: 'Ativar som',
     play: 'Ouvir',
-    tap: 'Toque na tela para ouvir',
-    share: 'Copiar link de acesso direto para esta pessoa',
+    share: 'Copiar link para começar por esta pessoa',
     copied: 'Link copiado!',
     retrying: 'Tentando de novo…',
     pause: 'Pausar',
@@ -22,8 +20,7 @@ const words = {
     position: 'Posição da narração',
     team: 'Pessoas da equipe',
     language: 'Idioma',
-    error: 'Confira o código da equipe.',
-    retry: 'Falha na conexão. Tente de novo.',
+    retry: 'Falha na conexão. Tentando de novo…',
     months:
       'Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro'.split(
         ' ',
@@ -31,13 +28,10 @@ const words = {
   },
   ja: {
     year: '一年の振り返り',
-    code: 'チームの合言葉',
-    enter: '開く',
     loading: '準備中…',
     mute: '消音する',
     unmute: '音を出す',
     play: '再生',
-    tap: '画面をタップして再生',
     share: 'この人のページを直接開けるリンクをコピー',
     copied: 'コピーしました！',
     retrying: '再試行中…',
@@ -47,8 +41,7 @@ const words = {
     position: '再生位置',
     team: 'チームメンバー',
     language: '言語',
-    error: '合言葉を確認してください。',
-    retry: '接続できません。もう一度お試しください。',
+    retry: '接続できません。再試行中…',
     months: Array.from({ length: 12 }, (_, i) => i + 1 + '月'),
   },
 };
@@ -87,24 +80,16 @@ function language() {
   );
 }
 let lang = language(),
-  muted = false,
-  key,
   people = [],
   active = -1,
-  serial = 0;
-let desired = false,
-  playing = false,
   track,
-  loaded = false,
   settle,
   animation;
 const view = [],
-  cache = new Map(),
-  encoder = new TextEncoder();
+  motions = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const snd = new Audio();
-snd.preload = 'auto';
-snd.muted = muted;
+const snd = $('#narration');
+const player = new Playback(snd, showPlayback);
 const time = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const label = (el, id) => el.setAttribute('aria-label', words[lang][id]);
 const pad = (i) => String(i + 1).padStart(2, '0');
@@ -136,107 +121,84 @@ const colors = [
   '#66b897',
 ];
 
-async function fetchFile(name, attempt = 0) {
-  try {
-    const res = await fetch('./data/' + name + '.bin?v=3', {
-      signal: AbortSignal.timeout?.(30000),
-    });
-    if (!res.ok) throw new Error('asset');
-    return new Uint8Array(await res.arrayBuffer());
-  } catch (error) {
-    // Audio retries are tied to the active player so a pause can cancel them.
-    if (attempt >= 2 || /(?:ja|pt)$/.test(name)) throw error;
-    await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
-    return fetchFile(name, attempt + 1);
+async function fetchData(file) {
+  const response = await fetch('./data/' + file, { signal: AbortSignal.timeout?.(15000) });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response;
+}
+
+function voice(i) {
+  return './data/' + i + lang + '.mp3';
+}
+
+function requestedProfile() {
+  const profile = readLink(location.hash, location.search, location.pathname);
+  // Keep old Slack invitations working without retaining any access fragment.
+  if (location.hash) {
+    const url = new URL(location.href);
+    if (location.hash.includes('/')) url.searchParams.set('inicio', profile);
+    url.hash = '';
+    history.replaceState(null, '', url);
   }
+  return profile;
 }
-async function decode(name, bytes) {
-  const data = bytes || (await fetchFile(name));
-  const value = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: data.subarray(0, 12), additionalData: encoder.encode(name) },
-    key,
-    data.subarray(12),
-  );
-  return new Uint8Array(value);
-}
-async function enter(password, gesture) {
-  if (!password || $('#gate button').disabled) return;
-  $('#gate button').disabled = true;
-  $('#gate button').textContent = words[lang].loading;
-  $('#gate').setAttribute('aria-busy', 'true');
-  $('#error').textContent = '';
-  if (gesture) prime();
-  try {
-    // The login key still lives entirely in this tab. Fetch the encrypted first track
-    // beside the book, before key derivation, when the invitation identifies its index.
-    const book = fetchFile('book');
-    const ordinal = requested || '1';
-    const initial = /^[1-9]$/.test(ordinal) ? Number(ordinal) - 1 + lang : null;
-    const preload = initial ? fetchFile(initial).catch(() => null) : null;
-    const sealed = await book;
-    const raw = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, [
-      'deriveKey',
-    ]);
-    key = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', hash: 'SHA-256', salt: sealed.subarray(0, 16), iterations: 600000 },
-      raw,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['decrypt'],
-    );
-    people = JSON.parse(new TextDecoder().decode(await decode('book', sealed.subarray(16))));
-    $('#code').value = '';
-    const index = profileIndex(people, requested);
-    speech(index, lang, initial === index + lang ? preload : null).catch(() => {});
-    // Give the selected portrait priority. One slow thumbnail must not hold up the narration.
-    people.forEach((p, i) => {
-      view[i] = build(p, i, password);
-    });
-    portrait(index);
-    $('main').replaceChildren(...view.map((v) => v.section));
-    $('nav').replaceChildren(...view.map((v) => v.nav));
-    $('#entry').hidden = true;
-    $('main').hidden = false;
-    document.body.classList.remove('locked');
-    translate();
-    jump(index);
-    view.forEach((_, i) => {
-      if (i !== index) portrait(i);
-    });
-    document.fonts.ready.then(fit);
-  } catch (e) {
-    $('#error').textContent = words[lang][e.name === 'OperationError' ? 'error' : 'retry'];
-    $('#code').focus();
-  } finally {
-    $('#gate button').disabled = false;
-    $('#gate button').textContent = words[lang].enter;
-    $('#gate').removeAttribute('aria-busy');
+
+async function openSite() {
+  const requested = requestedProfile();
+  const early = /^[1-9]$/.test(requested) ? Number(requested) - 1 : -1;
+  // Begin streaming even before the roster, photos or jaw samples are ready.
+  if (early >= 0) player.select(voice(early));
+  while (!people.length) {
+    try {
+      const data = await fetchData('people.json');
+      people = await data.json();
+    } catch {
+      $('#loading').textContent = words[lang].retry;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+    }
   }
+  const index = profileIndex(people, requested);
+  people.forEach((p, i) => {
+    view[i] = build(p, i);
+  });
+  portrait(index);
+  $('main').replaceChildren(...view.map((v) => v.section));
+  $('nav').replaceChildren(...view.map((v) => v.nav));
+  $('#loading').hidden = true;
+  $('main').hidden = false;
+  translate();
+  view[index].section.scrollIntoView({ behavior: 'instant', block: 'start' });
+  select(index, true, index === early);
+  view.forEach((_, i) => {
+    if (i !== index) portrait(i);
+  });
+  const initialScroll = scrollY;
+  document.fonts.ready.then(() => {
+    // WebKit keeps the old pixel offset when late fonts resize earlier sections.
+    const align = active === index && Math.abs(scrollY - initialScroll) < 2;
+    fit();
+    if (align) view[index].section.scrollIntoView({ behavior: 'instant', block: 'start' });
+  });
 }
-// A user gesture on the team code form permits the same player to start after decryption.
-function prime() {
-  if (snd.src) return;
-  snd.src =
-    'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==';
-  snd.play().catch(() => {});
-}
-$('#gate').onsubmit = (e) => {
-  e.preventDefault();
-  enter($('#code').value.trim(), true);
-};
+
 async function portrait(i) {
   const v = view[i];
+  $('img', v.nav).src = './data/' + i + 's.webp';
   try {
-    const [a, b, s] = await Promise.all(['a', 'b', 's'].map((layer) => decode(i + layer)));
-    const asset = (bytes) => URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
-    $('img', v.nav).src = asset(s);
-    v.top.style.setProperty('--face', 'url("' + asset(a) + '")');
-    v.bottom.style.setProperty('--face', 'url("' + asset(b) + '")');
+    // Share a decoded resource between the paper texture mask and its matching
+    // background. WebKit can lose a network-backed layer inside the SVG filter.
+    const images = await Promise.all(
+      ['a', 'b'].map(async (layer) => (await fetchData(i + layer + '.webp')).blob()),
+    );
+    [v.top, v.bottom].forEach((piece, n) => {
+      piece.style.setProperty('--face', 'url("' + URL.createObjectURL(images[n]) + '")');
+    });
   } catch {
-    setTimeout(() => portrait(i), 15000);
+    setTimeout(() => portrait(i), 5000);
   }
 }
-function build(p, i, password) {
+
+function build(p, i) {
   const section = $('#person').content.firstElementChild.cloneNode(true);
   section.id = 'member-' + (i + 1);
   const name = $('h2', section);
@@ -259,7 +221,7 @@ function build(p, i, password) {
   const share = $('.share', section);
   let notice;
   share.onclick = async () => {
-    const url = shareLink(location.href, password, i + 1);
+    const url = shareLink(location.href, i + 1);
     try {
       await navigator.clipboard.writeText(url);
       const status = $('output', share);
@@ -275,15 +237,8 @@ function build(p, i, password) {
       select(i, true);
       return;
     }
-    if (playing || (desired && btn.hasAttribute('aria-busy'))) {
-      stopTrying();
-      snd.pause();
-      update(false);
-    } else {
-      desired = true;
-      if (loaded) start(serial);
-      else if (!btn.hasAttribute('aria-busy')) loadSpeech(serial);
-    }
+    if (player.state === 'playing' || player.state === 'starting') player.pause();
+    else player.play();
   };
   seek.onkeydown = (e) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -297,10 +252,8 @@ function build(p, i, password) {
   seek.oninput = () => {
     const at = Number(seek.value);
     if (active !== i) select(i, false);
-    if (loaded) {
-      snd.currentTime = at;
-      if (desired && blocked) start(serial);
-    }
+    snd.currentTime = at;
+    player.resume();
     draw(i, at);
   };
   $('.count span', section).textContent = pad(i) + ' / ' + String(people.length).padStart(2, '0');
@@ -329,7 +282,7 @@ function translate() {
   label($('nav'), 'team');
   showMute();
   view.forEach(({ section, btn, next, seek }, i) => {
-    label(btn, active === i && playing ? 'pause' : 'play');
+    label(btn, active === i && player.state === 'playing' ? 'pause' : 'play');
     label(next, i === people.length - 1 ? 'back' : 'scroll');
     label(seek, 'position');
     label($('.share', section), 'share');
@@ -380,26 +333,22 @@ function fit() {
   view.forEach((v, i) => draw(i, Number(v.seek.value)));
 }
 function showMute() {
-  $('#mute use').setAttribute('href', muted ? '#silent' : '#sound');
-  label($('#mute'), muted ? 'unmute' : 'mute');
+  $('#mute use').setAttribute('href', snd.muted ? '#silent' : '#sound');
+  label($('#mute'), snd.muted ? 'unmute' : 'mute');
 }
 $('#mute').onclick = () => {
-  muted = !muted;
-  snd.muted = muted;
+  snd.muted = !snd.muted;
   showMute();
-  if (!playing && loaded && desired) start(serial);
+  player.resume();
 };
 for (const b of $$('#languages button'))
   b.onclick = () => {
-    if (b.dataset.lang === lang) return resume(serial);
+    if (b.dataset.lang === lang) return player.resume();
     lang = b.dataset.lang;
     storage.save('lang', lang);
-    $('#error').textContent = '';
     translate();
-    if (active >= 0) {
-      view[active].section.scrollIntoView({ behavior: 'instant', block: 'start' });
-      select(active, true);
-    }
+    if (active >= 0) jump(active);
+    else if (snd.hasAttribute('src')) player.select(voice(Number(requestedProfile()) - 1));
   };
 function draw(i, t) {
   const v = view[i],
@@ -446,10 +395,16 @@ function face(i, t, on) {
   v.bottom.style.transform = 'translateY(' + (p.y + p.jaw) * 100 + '%)';
   v.head.style.transform = 'rotate(' + p.angle + 'deg)';
 }
-function update(on) {
+function showPlayback(state) {
   if (active < 0) return;
-  playing = on;
+  const on = state === 'playing';
   const v = view[active];
+  if (state === 'starting') v.btn.setAttribute('aria-busy', 'true');
+  else v.btn.removeAttribute('aria-busy');
+  const hint = $('.hint', v.section);
+  hint.hidden = state !== 'retrying';
+  hint.textContent = hint.hidden ? '' : words[lang].retrying;
+  if (state === 'ended') draw(active, people[active][lang].duration);
   label(v.btn, on ? 'pause' : 'play');
   $('use', v.btn).setAttribute('href', on ? '#pause' : '#play');
   cancelAnimationFrame(animation);
@@ -465,165 +420,52 @@ function frame() {
   }
   animation = requestAnimationFrame(frame);
 }
-let retryTimer,
-  attempts = 0,
-  blocked = false;
-function hint(message) {
-  if (active < 0) return;
-  const el = $('.hint', view[active].section);
-  el.hidden = !message;
-  el.textContent = message ? words[lang][message] : '';
-}
-function stopTrying() {
-  clearTimeout(retryTimer);
-  desired = blocked = false;
-  attempts = 0;
-  hint();
-}
-function retry(token, needsGesture = false) {
-  if (token !== serial || !desired || playing) return;
-  blocked = needsGesture;
-  update(false);
-  hint(blocked ? 'tap' : 'retrying');
-  clearTimeout(retryTimer);
-  // A browser permission block can last until a real gesture. Do not poll it indefinitely.
-  if (blocked && attempts >= 3) return;
-  const delay = Math.min(30000, 2000 * 2 ** Math.min(attempts++, 4));
-  retryTimer = setTimeout(() => resume(token), delay);
-}
-function resume(token) {
-  if (token !== serial || !desired || playing || active < 0) return;
-  if (loaded) start(token);
-  else if (!view[active].btn.hasAttribute('aria-busy')) loadSpeech(token);
-}
-async function start(token) {
-  if (token !== serial || !desired || !loaded) return;
-  clearTimeout(retryTimer);
-  try {
-    await snd.play();
-    if (token === serial && desired && !snd.paused && !playing) {
-      blocked = false;
-      attempts = 0;
-      hint();
-      update(true);
-    }
-  } catch (error) {
-    if (token !== serial || !desired) return;
-    if (snd.error) {
-      cache.delete(active + lang);
-      loaded = false;
-    }
-    retry(token, error.name === 'NotAllowedError');
-  }
-}
+// User activation is local to this document. Handle ordinary interactions too,
+// so blocked visitors never have to find a separate start control.
 function activate(e) {
-  if (!e.isTrusted || playing || e.target.closest?.('button:not(.share), input, form')) return;
+  if (!e.isTrusted || e.target.closest?.('button:not(.share)')) return;
   if (e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey || e.repeat)) return;
-  if (active < 0 || (desired && !loaded)) prime();
-  if (desired) resume(serial);
+  player.resume();
 }
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) {
   document.addEventListener(type, activate, { passive: true, capture: true });
 }
-window.addEventListener('online', () => resume(serial));
-window.addEventListener('focus', () => resume(serial));
-window.addEventListener('pageshow', () => resume(serial));
-// A real play request can be interrupted while the tab is opening or the media
-// decoder is cold. Retry on readiness as well as after transient failures.
-snd.addEventListener('canplay', () => {
-  if (loaded && desired && !playing && snd.paused) resume(serial);
-});
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) resume(serial);
-});
-function speech(i, l, preload = null) {
-  const name = i + l;
-  if (!cache.has(name))
-    cache.set(
-      name,
-      Promise.resolve(preload)
-        .then((bytes) => decode(name, bytes))
-        .then((data) => {
-          const end = Math.round(people[i][l].duration * 400);
-          return {
-            motion: data.subarray(0, end),
-            url: URL.createObjectURL(new Blob([data.subarray(end)], { type: 'audio/mpeg' })),
-          };
-        })
-        .catch((error) => {
-          cache.delete(name);
-          throw error;
-        }),
-    );
-  return cache.get(name);
+for (const type of ['online', 'focus', 'pageshow']) {
+  window.addEventListener(type, () => player.resume());
 }
-function select(i, autoplay) {
-  stopTrying();
-  const id = ++serial;
-  desired = autoplay;
-  loaded = false;
-  snd.pause();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) player.resume();
+});
+
+async function loadMotion(name) {
+  while (name === active + lang && !motions.has(name)) {
+    try {
+      const data = await fetchData(name + '.motion');
+      motions.set(name, new Uint8Array(await data.arrayBuffer()));
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+  if (name === active + lang) track = motions.get(name);
+}
+
+function select(i, autoplay, keepStream = false) {
   if (active >= 0) {
-    update(false);
-    view[active].btn.removeAttribute('aria-busy');
+    showPlayback('idle');
     view[active].nav.removeAttribute('aria-current');
     draw(active, 0);
   }
   active = i;
-  const v = view[i];
-  v.nav.setAttribute('aria-current', 'true');
-  draw(i, 0);
-  loadSpeech(id);
-}
-async function loadSpeech(id) {
-  const i = active,
-    locale = lang,
-    v = view[i];
-  clearTimeout(retryTimer);
-  v.btn.setAttribute('aria-busy', 'true');
-  try {
-    // An earlier request may resolve after a portrait or language change.
-    const media = await speech(i, locale);
-    if (id !== serial) return;
-    lastFrame = -1;
-    track = media.motion;
-    snd.src = media.url;
-    snd.muted = muted;
-    loaded = true;
-    if (Number(v.seek.value) > 0) snd.currentTime = Number(v.seek.value);
-    if (desired) start(id);
-    if (i + 1 < people.length) speech(i + 1, locale).catch(() => {});
-    speech(i, locale === 'pt' ? 'ja' : 'pt').catch(() => {});
-  } catch {
-    if (id === serial) {
-      retry(id);
-      label(v.btn, 'retry');
-    }
-  } finally {
-    if (id === serial) v.btn.removeAttribute('aria-busy');
-  }
+  view[i].nav.setAttribute('aria-current', 'true');
+  lastFrame = -1;
+  track = motions.get(i + lang);
+  if (keepStream) showPlayback(player.state);
+  else player.select(voice(i), autoplay);
+  draw(i, keepStream ? snd.currentTime : 0);
+  if (!track) loadMotion(i + lang);
 }
 snd.ontimeupdate = () => {
-  if (loaded && active >= 0) draw(active, snd.currentTime);
-};
-snd.onended = () => {
-  if (!loaded || !snd.ended || !Number.isFinite(snd.duration)) return;
-  stopTrying();
-  update(false);
-  draw(active, people[active][lang].duration);
-};
-snd.onpause = () => {
-  if (snd.paused && playing && !snd.error) {
-    stopTrying();
-    update(false);
-  }
-};
-snd.onerror = () => {
-  if (!loaded || !snd.error || !desired) return;
-  cache.delete(active + lang);
-  loaded = false;
-  update(false);
-  retry(serial);
+  if (active >= 0 && !snd.ended) draw(active, snd.currentTime);
 };
 function jump(i) {
   clearTimeout(settle);
@@ -649,24 +491,12 @@ window.addEventListener('resize', () => {
   clearTimeout(sizeTimer);
   sizeTimer = setTimeout(fit, 125);
 });
-window.addEventListener('pagehide', () => {
-  stopTrying();
-  snd.pause();
+window.addEventListener('pagehide', (event) => {
+  if (!event.persisted) player.pause();
 });
 history.scrollRestoration = 'manual';
+window.addEventListener('hashchange', () => {
+  if (people.length) jump(profileIndex(people, requestedProfile()));
+});
 translate();
-let requested;
-function openLink() {
-  const { code: fragment, profile: target } = readLink(
-    location.hash,
-    location.search,
-    location.pathname,
-  );
-  requested = target;
-  if (!fragment) return;
-  history.replaceState(null, '', location.pathname + location.search);
-  if (active < 0) enter(fragment, false);
-  else jump(profileIndex(people, target));
-}
-window.addEventListener('hashchange', openLink);
-openLink();
+openSite();

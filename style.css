@@ -88,9 +88,7 @@ button:active {
 svg {
   display: block;
 }
-[hidden],
-.locked nav,
-.locked #mute {
+[hidden] {
   display: none !important;
 }
 .symbols {
@@ -132,7 +130,7 @@ header:after {
   height: auto;
   display: block;
 }
-.brand div {
+.brand h1 {
   font:
     400 clamp(17px, 1.6vw, 32px)/1.26 Anton,
     sans-serif;
@@ -155,8 +153,7 @@ header:after {
   transform: rotate(-5deg);
   clip-path: polygon(0 53%, 33% 17%, 100% 0, 93% 50%, 5% 100%);
 }
-:lang(ja) .brand span,
-:lang(ja) h1 span {
+:lang(ja) .brand span {
   font:
     900 0.98em/1 'Hiragino Sans',
     'Yu Gothic',
@@ -255,80 +252,11 @@ nav button:focus-visible {
 #languages button[aria-pressed='false']:hover {
   background: #e9e3d7;
 }
-#entry {
+#loading {
   height: var(--board);
   display: grid;
   place-items: center;
-  padding: 22px;
-  overflow: hidden;
-}
-#gate {
-  width: min(490px, 100%);
-  padding: clamp(30px, 5vw, 68px) clamp(28px, 4vw, 65px);
-  position: relative;
-  rotate: -1.4deg;
-  background: var(--grain), linear-gradient(174deg, #ffe87e, #fff1a4 62%, #ffe679);
-  box-shadow:
-    1px 1px 3px #42310730,
-    4px 15px 20px #4231072e;
-}
-#gate h1 {
-  font:
-    400 clamp(30px, 6vw, 50px)/1.25 Anton,
-    sans-serif;
-  text-transform: uppercase;
-  margin: 0 0 30px;
-}
-#gate em {
-  font-style: normal;
-  color: #ed4414;
-}
-#gate label {
-  font:
-    700 17px DM,
-    sans-serif;
-}
-#gate .ball {
-  width: 21%;
-  height: auto;
-  aspect-ratio: 1;
-  top: -13%;
-  right: -6%;
-  left: auto;
-}
-#gate .tape {
-  width: 36%;
-  height: 38px;
-}
-.join {
-  display: flex;
-  background: #fffdf4;
-  padding: 5px;
-  border: 2px solid var(--black);
-  border-radius: 6px;
-  margin-top: 7px;
-  box-shadow: 2px 3px 0 var(--black);
-}
-.join input {
-  width: 0;
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  padding: 7px;
-  background: transparent;
-}
-.join button {
-  background: var(--black);
-  color: white;
-  padding: 10px 20px;
-  border-radius: 3px;
-  font-weight: 800;
-}
-#error {
-  font-size: 14px;
-  color: #a61c00;
-  margin-top: 12px;
-  min-height: 1.35em;
+  font-weight: 700;
 }
 section {
   width: 100%;
@@ -929,9 +857,6 @@ section:last-child .next {
     --tab: 110px;
     scroll-snap-type: y proximity;
   }
-  body.locked {
-    --tab: 60px;
-  }
   header {
     padding: 8px 4.5vw;
     flex-wrap: wrap;
@@ -951,7 +876,7 @@ section:last-child .next {
   .brand {
     gap: 12px;
   }
-  .brand div {
+  .brand h1 {
     padding-left: 12px;
   }
   .brand img {
@@ -1042,7 +967,7 @@ section:last-child .next {
   .brand {
     gap: 8px;
   }
-  .brand div {
+  .brand h1 {
     font-size: clamp(14px, 3.9vw, 19px);
     padding-left: 8px;
   }
@@ -1155,12 +1080,6 @@ section:last-child .next {
   .month li {
     line-height: 1.27;
   }
-  #gate h1 {
-    font-size: clamp(25px, 8vw, 36px);
-  }
-  #gate .ball {
-    top: -10%;
-  }
 }
 @media (max-width: 365px) {
   :root {
@@ -1175,7 +1094,7 @@ section:last-child .next {
   .actions {
     gap: 3px;
   }
-  .brand div {
+  .brand h1 {
     font-size: 13px;
   }
   .board {
@@ -1243,7 +1162,7 @@ section:last-child .next {
   }
 }
 @media (min-width: 901px) and (max-width: 1060px) {
-  .brand div {
+  .brand h1 {
     font-size: 16px;
   }
   .month ul {
@@ -1277,7 +1196,6 @@ section:last-child .next {
   }
 }
 
-#gate button:disabled,
 .toggle[aria-busy] {
   cursor: progress;
 }

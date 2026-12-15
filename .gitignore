@@ -6,3 +6,6 @@ node_modules/
 *.motion
 *.webp
 *.local
+!/data/*.webp
+!/data/*.motion
+!/data/*.mp3
